@@ -1,0 +1,198 @@
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Process Tracer Visualizer</title>
+
+<style>
+* {
+    box-sizing: border-box;
+}
+
+body {
+    margin: 0;
+    padding: 30px;
+    background: #0b1120;
+    color: #e5e7eb;
+    font-family: Arial, sans-serif;
+}
+
+.container {
+    max-width: 1000px;
+    margin: auto;
+}
+
+h1 {
+    color: #60a5fa;
+}
+
+.panel {
+    background: #172033;
+    padding: 22px;
+    margin: 20px 0;
+    border-radius: 12px;
+}
+
+button {
+    background: #2563eb;
+    color: white;
+    border: none;
+    padding: 10px 18px;
+    margin: 5px;
+    border-radius: 6px;
+    cursor: pointer;
+}
+
+button:hover {
+    background: #1d4ed8;
+}
+
+.event {
+    background: #253149;
+    padding: 12px;
+    margin: 10px 0;
+    border-radius: 8px;
+    overflow-wrap: anywhere;
+}
+
+.counter {
+    color: #34d399;
+    font-size: 20px;
+}
+
+pre {
+    white-space: pre-wrap;
+    overflow-wrap: anywhere;
+}
+</style>
+</head>
+
+<body>
+<div class="container">
+
+<h1>Process Tracer Visualizer</h1>
+<p>Explore process creation, execution and termination events.</p>
+
+<div class="panel">
+    <h2>Load Trace</h2>
+    <input type="file" id="fileInput" accept=".log,.jsonl,.txt">
+    <button onclick="loadSample()">Load Sample Trace</button>
+</div>
+
+<div class="panel">
+    <h2>Event Controls</h2>
+    <button onclick="previous()">Previous</button>
+    <button onclick="next()">Step Forward</button>
+    <button onclick="play()">Play</button>
+    <button onclick="pause()">Pause</button>
+    <p class="counter" id="counter">Event 0 / 0</p>
+</div>
+
+<div class="panel">
+    <h2>Process Events</h2>
+    <div id="events">Load a trace file to begin.</div>
+</div>
+
+</div>
+
+<script>
+let events = [];
+let current = 0;
+let timer = null;
+
+function display() {
+    document.getElementById("counter").textContent =
+        `Event ${current} / ${events.length}`;
+
+    const container = document.getElementById("events");
+    container.innerHTML = "";
+
+    if (!events.length) {
+        container.textContent = "No events loaded.";
+        return;
+    }
+
+    events.slice(0, current + 1).forEach((event, index) => {
+        const div = document.createElement("div");
+        div.className = "event";
+
+        const heading = document.createElement("strong");
+        heading.textContent = `Event ${index + 1}`;
+
+        const pre = document.createElement("pre");
+        pre.textContent = JSON.stringify(event, null, 2);
+
+        div.append(heading, pre);
+        container.appendChild(div);
+    });
+}
+
+function parseTrace(text) {
+    events = text.split(/\r?\n/)
+        .filter(line => line.trim())
+        .map(line => JSON.parse(line));
+
+    current = 0;
+    pause();
+    display();
+}
+
+document.getElementById("fileInput").addEventListener("change", async e => {
+    const file = e.target.files[0];
+    if (!file) return;
+
+    try {
+        parseTrace(await file.text());
+    } catch (error) {
+        alert("Invalid JSONL trace: " + error.message);
+    }
+});
+
+async function loadSample() {
+    try {
+        const response = await fetch("./trace.log");
+        if (!response.ok) throw new Error("Sample trace not found");
+
+        parseTrace(await response.text());
+    } catch (error) {
+        alert(error.message);
+    }
+}
+
+function next() {
+    if (current < events.length) {
+        current++;
+        display();
+    }
+}
+
+function previous() {
+    if (current > 0) {
+        current--;
+        display();
+    }
+}
+
+function play() {
+    if (timer || !events.length) return;
+
+    timer = setInterval(() => {
+        if (current >= events.length) {
+            pause();
+            return;
+        }
+        next();
+    }, 1000);
+}
+
+function pause() {
+    clearInterval(timer);
+    timer = null;
+}
+
+loadSample();
+</script>
+</body>
+</html>
